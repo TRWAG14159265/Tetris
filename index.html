@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TETRIS — 支援 USB 搖桿</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">
+          <i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i>
+        </span>
+        <div>
+          <h1>TETRIS</h1>
+          <span class="subtitle">ARCADE EDITION</span>
+        </div>
+      </div>
+
+      <div class="top-controls">
+        <div id="gamepadStatus" class="gamepad-pill disconnected" title="插上 USB 搖桿後請按任意鍵啟動">
+          <span class="dot"></span>
+          <span id="gamepadText">未偵測到搖桿（插入後按任意鍵）</span>
+        </div>
+
+        <button id="btnRemap" class="icon-btn" type="button" title="搖桿設定與測試">
+          🎮 搖桿設定
+        </button>
+        <button id="btnMusic" class="icon-btn" type="button" title="背景音樂開關">
+          🎵 音樂
+        </button>
+        <button id="btnSound" class="icon-btn" type="button" title="音效開關">
+          🔊 音效
+        </button>
+        <button id="btnPause" class="icon-btn" type="button" title="暫停 / 繼續">
+          ⏸ 暫停
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Game Layout -->
+    <main class="game-layout">
+      <!-- Left Panel: Hold + Stats -->
+      <aside class="side-panel left-panel">
+        <section class="card">
+          <div class="card-header">
+            <h2>HOLD</h2>
+            <span class="key-hint">C / LB / RB</span>
+          </div>
+          <canvas id="holdCanvas" width="120" height="84"></canvas>
+        </section>
+
+        <section class="card stats-card">
+          <div class="stat-item">
+            <span class="stat-label">SCORE</span>
+            <span id="scoreVal" class="stat-value">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">HIGH SCORE</span>
+            <span id="highScoreVal" class="stat-value accent">0</span>
+          </div>
+          <div class="stat-row">
+            <div class="stat-item">
+              <span class="stat-label">LEVEL</span>
+              <span id="levelVal" class="stat-value">1</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">LINES</span>
+              <span id="linesVal" class="stat-value">0</span>
+            </div>
+          </div>
+          <div class="mode-strip">
+            <span id="modeBadge" class="mode-badge">街機難度</span>
+            <span id="gravityBadge" class="gravity-badge">1.0s / 格</span>
+          </div>
+        </section>
+
+        <section class="card controls-card">
+          <h2>操作說明</h2>
+          <ul class="controls-list">
+            <li><span>左右移動</span><kbd>← → / 十字鍵 / 左香菇頭</kbd></li>
+            <li><span>軟降</span><kbd>↓ / 搖桿↓</kbd></li>
+            <li><span>硬降（瞬降）</span><kbd>Space / 搖桿↑ / Y</kbd></li>
+            <li><span>順時針旋轉</span><kbd>鍵盤↑ / X / A</kbd></li>
+            <li><span>逆時針旋轉</span><kbd>Z / B</kbd></li>
+            <li><span>暫存 (Hold)</span><kbd>C / Shift / LB / RB</kbd></li>
+            <li><span>暫停</span><kbd>P / Esc / Start</kbd></li>
+          </ul>
+          <p class="controls-note">※ 按「🎮 搖桿設定」可自由重設手把按鍵</p>
+        </section>
+      </aside>
+
+      <!-- Center: Playfield -->
+      <section class="board-container">
+        <div id="boardFrame" class="board-frame">
+          <canvas id="boardCanvas" width="320" height="640"></canvas>
+
+          <!-- Floating Action Callouts -->
+          <div id="calloutLayer" class="callout-layer" aria-live="polite"></div>
+
+          <!-- Overlay (Start / Pause / Game Over) -->
+          <div id="gameOverlay" class="overlay visible">
+            <div class="overlay-box">
+              <h2 id="overlayTitle">TETRIS</h2>
+              <p id="overlayDesc">支援 USB 搖桿與鍵盤操作<br>插入搖桿後按任意鍵即可自動連線</p>
+              <div id="finalStats" class="final-stats hidden">
+                <div><span>最終分數</span><strong id="finalScore">0</strong></div>
+                <div><span>消除行數</span><strong id="finalLines">0</strong></div>
+                <div><span>最高等級</span><strong id="finalLevel">1</strong></div>
+              </div>
+
+              <!-- Difficulty & Start Level Selector (visible on Start / Game Over) -->
+              <div id="setupPanel" class="setup-panel">
+                <div class="setup-group">
+                  <div class="setup-label">難度模式</div>
+                  <div id="diffPicker" class="diff-picker" role="group" aria-label="難度模式">
+                    <button class="diff-btn" type="button" data-diff="classic">經典</button>
+                    <button class="diff-btn active" type="button" data-diff="arcade">街機</button>
+                    <button class="diff-btn" type="button" data-diff="master">極限</button>
+                  </div>
+                  <div id="diffHint" class="diff-hint">Lv 20 進入 20G 瞬落・鎖定隨等級壓縮</div>
+                </div>
+
+                <div class="setup-group">
+                  <div class="setup-row-head">
+                    <span class="setup-label">起始等級</span>
+                    <div class="lvl-stepper">
+                      <button id="btnLvlDown" class="step-btn" type="button" aria-label="降低起始等級">−</button>
+                      <span id="startLevelVal" class="step-val">LV 1</span>
+                      <button id="btnLvlUp" class="step-btn" type="button" aria-label="提高起始等級">+</button>
+                    </div>
+                  </div>
+                  <div id="lvlPresets" class="lvl-presets">
+                    <button class="lvl-chip active" type="button" data-lvl="1">1</button>
+                    <button class="lvl-chip" type="button" data-lvl="10">10</button>
+                    <button class="lvl-chip" type="button" data-lvl="15">15</button>
+                    <button class="lvl-chip" type="button" data-lvl="20">20</button>
+                    <button class="lvl-chip" type="button" data-lvl="25">25</button>
+                    <button class="lvl-chip" type="button" data-lvl="30">30</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="overlay-actions">
+                <button id="btnStart" class="primary-btn" type="button">開始遊戲</button>
+                <button id="btnBackMenu" class="secondary-btn hidden" type="button">重選難度 / 等級</button>
+                <button id="btnOverlayRemap" class="secondary-btn" type="button">測試 / 設定搖桿</button>
+              </div>
+              <p class="overlay-hint">按 Enter / Space 或搖桿 Start / A 開始</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Next Queue + Live Gamepad Monitor -->
+      <aside class="side-panel right-panel">
+        <section class="card">
+          <div class="card-header">
+            <h2>NEXT</h2>
+          </div>
+          <canvas id="nextCanvas" width="120" height="320"></canvas>
+        </section>
+
+        <section class="card pad-mini-card">
+          <div class="card-header">
+            <h2>搖桿即時訊號</h2>
+          </div>
+          <div id="padLiveInfo" class="pad-live-info">
+            <div class="pad-name" id="padLiveName">尚未連線</div>
+            <div class="pad-inputs" id="padLiveInputs">按下手把按鈕或方向鍵測試…</div>
+          </div>
+          <label class="toggle-row">
+            <input type="checkbox" id="chkRumble" checked />
+            <span>開啟搖桿震動回饋</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" id="chkUpHardDrop" checked />
+            <span>搖桿「上」鍵硬降（瞬降）</span>
+          </label>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Gamepad Remap & Tester Modal -->
+  <div id="remapModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="remapTitle">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="remapTitle">🎮 USB 搖桿測試與按鍵設定</h2>
+        <button id="btnCloseRemap" class="close-btn" type="button" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-pad-status">
+          <span class="label">目前裝置：</span>
+          <strong id="modalPadName">尚未偵測到（請插上 USB 搖桿並按任意鍵）</strong>
+        </div>
+
+        <div class="live-tester">
+          <div class="tester-title">即時按鍵 / 類比軸偵測</div>
+          <div id="testerButtons" class="tester-buttons">尚未輸入</div>
+          <div id="testerAxes" class="tester-axes">類比軸：—</div>
+        </div>
+
+        <div class="remap-list" id="remapList"></div>
+
+        <div class="modal-footer">
+          <button id="btnResetBindings" class="secondary-btn" type="button">恢復預設配置</button>
+          <button id="btnSaveRemap" class="primary-btn" type="button">完成</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="gamepad.js"></script>
+  <script src="tetris.js"></script>
+</body>
+</html>
