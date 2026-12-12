@@ -25,7 +25,7 @@
     },
     master: {
       name: '極限難度',
-      hint: 'Lv 10 即達 20G・極速鎖定 110ms・分數 ×1.5',
+      hint: 'Lv 10 即達 20G・極速鎖定 180ms・分數 ×1.5',
       scoreMult: 1.5,
       masterLevel20G: 10
     }
@@ -33,14 +33,15 @@
 
   const PIECE_TYPES = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
 
+  // 1988 Sega Tetris block colors
   const COLORS = {
-    I: { fill: '#22d3ee', light: '#a5f3fc', dark: '#0891b2', glow: 'rgba(34, 211, 238, 0.45)' },
-    O: { fill: '#facc15', light: '#fef08a', dark: '#ca8a04', glow: 'rgba(250, 204, 21, 0.45)' },
-    T: { fill: '#c084fc', light: '#e9d5ff', dark: '#9333ea', glow: 'rgba(192, 132, 252, 0.45)' },
-    S: { fill: '#4ade80', light: '#bbf7d0', dark: '#16a34a', glow: 'rgba(74, 222, 128, 0.45)' },
-    Z: { fill: '#f87171', light: '#fecaca', dark: '#dc2626', glow: 'rgba(248, 113, 113, 0.45)' },
-    J: { fill: '#60a5fa', light: '#bfdbfe', dark: '#2563eb', glow: 'rgba(96, 165, 250, 0.45)' },
-    L: { fill: '#fb923c', light: '#fed7aa', dark: '#ea580c', glow: 'rgba(251, 146, 60, 0.45)' }
+    I: { fill: '#ef4444', light: '#fca5a5', dark: '#b91c1c', glow: 'rgba(239, 68, 68, 0.5)' },
+    O: { fill: '#facc15', light: '#fef08a', dark: '#ca8a04', glow: 'rgba(250, 204, 21, 0.5)' },
+    T: { fill: '#22d3ee', light: '#a5f3fc', dark: '#0891b2', glow: 'rgba(34, 211, 238, 0.5)' },
+    S: { fill: '#d946ef', light: '#f5d0fe', dark: '#a21caf', glow: 'rgba(217, 70, 239, 0.5)' },
+    Z: { fill: '#22c55e', light: '#bbf7d0', dark: '#15803d', glow: 'rgba(34, 197, 94, 0.5)' },
+    J: { fill: '#3b82f6', light: '#93c5fd', dark: '#1d4ed8', glow: 'rgba(59, 130, 246, 0.5)' },
+    L: { fill: '#f97316', light: '#fed7aa', dark: '#c2410c', glow: 'rgba(249, 115, 22, 0.5)' }
   };
 
   // Base matrices in SRS spawn orientation (state 0)
@@ -162,30 +163,30 @@
   function getLockDelay(lvl, diff = difficulty) {
     if (diff === 'classic') return 550;
     if (diff === 'master') {
-      if (lvl < 10) return Math.round(420 - (lvl - 1) * 10); // 420 -> 340ms
-      return Math.max(110, Math.round(320 - (lvl - 10) * 12)); // Lv10: 320ms -> Lv28+: 110ms
+      if (lvl < 10) return Math.round(440 - (lvl - 1) * 9); // 440 -> 368ms
+      return Math.max(180, Math.round(360 - (lvl - 10) * 10)); // Lv10: 360ms -> Lv28+: 180ms
     }
     // 'arcade'
     if (lvl <= 15) return 500;
-    if (lvl <= 19) return Math.round(500 - (lvl - 15) * 30);
-    return Math.max(140, Math.round(360 - (lvl - 20) * 14));
+    if (lvl <= 19) return Math.round(500 - (lvl - 15) * 20); // 480 -> 420ms
+    return Math.max(220, Math.round(400 - (lvl - 20) * 10)); // Lv20: 400ms -> Lv38+: 220ms
   }
 
   // Max lock-delay resets by move/rotate before forced lock
   function getMaxLockMoves(lvl, diff = difficulty) {
     if (diff === 'classic') return 15;
     if (diff === 'master') {
-      if (lvl < 10) return 10;
-      if (lvl < 18) return 7;
-      if (lvl < 25) return 5;
-      return 3;
+      if (lvl < 10) return 12;
+      if (lvl < 18) return 9;
+      if (lvl < 25) return 7;
+      return 5;
     }
     // 'arcade'
     if (lvl <= 15) return 15;
     if (lvl <= 19) return 12;
-    if (lvl <= 24) return 9;
-    if (lvl <= 29) return 7;
-    return 5;
+    if (lvl <= 24) return 10;
+    if (lvl <= 29) return 8;
+    return 7;
   }
 
   // Snappier line-clear animation at high levels
@@ -281,9 +282,18 @@
   let holdUsed = false;
 
   let score = 0;
-  let highScore = Number(localStorage.getItem(HIGH_SCORE_KEY) || 0);
   let difficulty = DIFFICULTIES[localStorage.getItem(DIFF_STORAGE_KEY)] ? localStorage.getItem(DIFF_STORAGE_KEY) : 'arcade';
   let startLevel = Math.min(30, Math.max(1, Number(localStorage.getItem(START_LVL_STORAGE_KEY) || 1)));
+
+  function getHighScoreKey(diff = difficulty) {
+    return `${HIGH_SCORE_KEY}_${diff}`;
+  }
+
+  function loadHighScore(diff = difficulty) {
+    return Math.max(0, Number(localStorage.getItem(getHighScoreKey(diff)) || 0));
+  }
+
+  let highScore = loadHighScore(difficulty);
   let level = startLevel;
   let lines = 0;
   let combo = -1;
@@ -707,15 +717,15 @@
       gravityBadge.classList.toggle('fast-20g', interval === 0);
     }
 
-    if (score > highScore) {
+    if (state === 'playing' && score > highScore) {
       highScore = score;
-      highScoreVal.textContent = highScore.toLocaleString();
       try {
-        localStorage.setItem(HIGH_SCORE_KEY, String(highScore));
+        localStorage.setItem(getHighScoreKey(difficulty), String(highScore));
       } catch (_) {
         // ignore
       }
     }
+    highScoreVal.textContent = highScore.toLocaleString();
   }
 
   function syncSetupUI() {
@@ -741,6 +751,7 @@
   function setDifficulty(nextDiff) {
     if (!DIFFICULTIES[nextDiff]) return;
     difficulty = nextDiff;
+    highScore = loadHighScore(difficulty);
     try { localStorage.setItem(DIFF_STORAGE_KEY, difficulty); } catch (_) {}
     sound.move();
     syncSetupUI();
@@ -760,6 +771,7 @@
     holdType = null;
     holdUsed = false;
     score = 0;
+    highScore = loadHighScore(difficulty);
     level = startLevel;
     lines = 0;
     combo = -1;
