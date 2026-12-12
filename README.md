@@ -35,6 +35,3 @@
 - `gamepad.js` — USB 搖桿偵測、按鍵映射與震動控制
 - `audio.js` — 經典 Theme A 配樂合成器與消行音效引擎
 - `README.md` — 專案說明文件
-
-## 發布到 GitHub Pages
-建立 Public Repository（例如 **`tetris-gamepad`**），上傳以上全部檔案後，於 `Settings → Pages` 選取 `main` 與 `/ (root)` 儲存即可線上暢玩。
